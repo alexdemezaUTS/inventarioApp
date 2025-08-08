@@ -1,68 +1,46 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_application_4/models/almacen_modelo.dart';
 import '../services/api_service.dart';
 
 class RegisterScreen extends StatefulWidget {
+  const RegisterScreen({super.key});
+
   @override
-  _RegisterScreenState createState() => _RegisterScreenState();
+  State<RegisterScreen> createState() => _RegisterScreenState();
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
-  final TextEditingController _passwordController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
 
-  // Datos del formulario
+  /* ---------- Campos del formulario ---------- */
   String _nombreUsuario = '';
   String _primerApellido = '';
   String _segundoApellido = '';
   String _correo = '';
   String _contrasena = '';
   String _celular = '';
-  String _tipoUsuario = '1'; // '1' para usuario normal, '2' para administrador
-  int? _selectedAlmacenId;
-  String? _selectedAlmacenName;
-
-  List<Almacen> _almacenes = [];
+  String _tipoUsuario = '1'; // 1 = empleado, 2 = administrador
   bool _isLoading = false;
-  bool _isLoadingAlmacenes = true;
+  bool _obscurePassword = true;
+  bool _obscureConfirmPassword = true;
 
   @override
-  void initState() {
-    super.initState();
-    _loadAlmacenes();
+  void dispose() {
+    _passwordController.dispose();
+    _confirmPasswordController.dispose();
+    super.dispose();
   }
 
-  Future<void> _loadAlmacenes() async {
-    try {
-      final response = await ApiService.getAlmacenes();
-      setState(() {
-        _almacenes = response;
-        _isLoadingAlmacenes = false;
-      });
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error al cargar almacenes: $e')),
-      );
-      setState(() => _isLoadingAlmacenes = false);
-    }
-  }
-
-  Future<void> _submitForm() async {
+  /* ---------- Enviar formulario ---------- */
+  Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    
-    // Validación adicional para administradores
-    if (_tipoUsuario == '0' && _selectedAlmacenId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Los administradores deben seleccionar un almacén')),
-      );
-      return;
-    }
-
     _formKey.currentState!.save();
+
     setState(() => _isLoading = true);
 
     try {
-      final response = await ApiService.registerUser({
+      final resp = await ApiService.registerUser({
         'nombreUsuario': _nombreUsuario,
         'primerApellido': _primerApellido,
         'segundoApellido': _segundoApellido,
@@ -70,242 +48,544 @@ class _RegisterScreenState extends State<RegisterScreen> {
         'contrasena': _contrasena,
         'celular': _celular,
         'tipo_usuario': _tipoUsuario,
-        'idAlmacen': _tipoUsuario == '0' ? _selectedAlmacenId : null,
+        'idAlmacen': null,
       });
 
-      if (response['success'] == true) {
-        Navigator.of(context).pop();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Registro exitoso!')),
-        );
+      if (resp['success'] == true) {
+        if (mounted) {
+          Navigator.pop(context);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: const Row(
+                children: [
+                  Icon(Icons.check_circle, color: Colors.white),
+                  SizedBox(width: 12),
+                  Text('¡Registro exitoso!'),
+                ],
+              ),
+              backgroundColor: Colors.green,
+              behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+          );
+        }
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(response['message'] ?? 'Error en el registro')),
-        );
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Row(
+                children: [
+                  const Icon(Icons.error, color: Colors.white),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(resp['message'] ?? 'Error en el registro')),
+                ],
+              ),
+              backgroundColor: Colors.red,
+              behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+          );
+        }
       }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error de conexión: ${e.toString()}')),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                const Icon(Icons.wifi_off, color: Colors.white),
+                const SizedBox(width: 12),
+                Expanded(child: Text('Error de conexión: $e')),
+              ],
+            ),
+            backgroundColor: Colors.orange,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+        );
+      }
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
+  /* ---------- UI ---------- */
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.grey[100],
       appBar: AppBar(
-        title: Text('Registro de Usuario'),
+        title: const Text('Registro de Usuario'),
         centerTitle: true,
+        backgroundColor: const Color(0xFF1E88E5),
+        foregroundColor: Colors.white,
+        elevation: 0,
       ),
-      body: SingleChildScrollView(
-        padding: EdgeInsets.all(20),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            children: [
-              _buildTextField(
-                label: 'Nombre de Usuario*',
-                validator: (value) => value!.isEmpty ? 'Campo requerido' : null,
-                onSaved: (value) => _nombreUsuario = value!,
-              ),
-              SizedBox(height: 15),
-              _buildTextField(
-                label: 'Primer Apellido*',
-                validator: (value) => value!.isEmpty ? 'Campo requerido' : null,
-                onSaved: (value) => _primerApellido = value!,
-              ),
-              SizedBox(height: 15),
-              _buildTextField(
-                label: 'Segundo Apellido',
-                onSaved: (value) => _segundoApellido = value ?? '',
-              ),
-              SizedBox(height: 15),
-              _buildTextField(
-                label: 'Correo Electrónico*',
-                keyboardType: TextInputType.emailAddress,
-                validator: (value) => 
-                  !value!.contains('@') ? 'Correo inválido' : null,
-                onSaved: (value) => _correo = value!,
-              ),
-              SizedBox(height: 15),
-              _buildTextField(
-                label: 'Contraseña*',
-                obscureText: true,
-                controller: _passwordController,
-                validator: (value) => 
-                  value!.length < 8 ? 'Mínimo 8 caracteres' : null,
-                onSaved: (value) => _contrasena = value!,
-              ),
-              SizedBox(height: 15),
-              _buildTextField(
-                label: 'Celular',
-                keyboardType: TextInputType.phone,
-                onSaved: (value) => _celular = value ?? '',
-              ),
-              SizedBox(height: 15),
-              _buildTipoUsuarioDropdown(),
-              SizedBox(height: 15),
-              if (_tipoUsuario == '0') _buildAlmacenDropdown(),
-              SizedBox(height: 25),
-              _isLoading
-                  ? CircularProgressIndicator()
-                  : ElevatedButton(
-                      onPressed: _submitForm,
-                      style: ElevatedButton.styleFrom(
-                        minimumSize: Size(double.infinity, 50),
-                        backgroundColor: Colors.blue,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
+      body: Stack(
+        children: [
+          SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              children: [
+                // Header con icono
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1E88E5),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: const Column(
+                    children: [
+                      Icon(
+                        Icons.person_add,
+                        size: 48,
+                        color: Colors.white,
+                      ),
+                      SizedBox(height: 12),
+                      Text(
+                        'Crear Nueva Cuenta',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
                         ),
                       ),
-                      child: Text(
-                        'REGISTRARSE',
-                        style: TextStyle(fontSize: 16, color: Colors.white),
+                      SizedBox(height: 8),
+                      Text(
+                        'Completa todos los campos para registrarte',
+                        style: TextStyle(
+                          color: Colors.white70,
+                          fontSize: 16,
+                        ),
+                        textAlign: TextAlign.center,
                       ),
+                    ],
+                  ),
+                ),
+                
+                const SizedBox(height: 24),
+                
+                // Formulario
+                Container(
+                  padding: const EdgeInsets.all(24),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.grey.withOpacity(0.1),
+                        spreadRadius: 1,
+                        blurRadius: 10,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Información Personal',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF1E88E5),
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        
+                        _buildTextField(
+                          label: 'Nombre de Usuario',
+                          icon: Icons.person,
+                          isRequired: true,
+                          onSaved: (v) => _nombreUsuario = v!,
+                          validator: (v) {
+                            if (v == null || v.trim().isEmpty) {
+                              return 'El nombre de usuario es requerido';
+                            }
+                            if (v.trim().length < 3) {
+                              return 'Mínimo 3 caracteres';
+                            }
+                            return null;
+                          },
+                        ),
+                        
+                        const SizedBox(height: 16),
+                        
+                        _buildTextField(
+                          label: 'Apellidos',
+                          icon: Icons.person_outline,
+                          isRequired: true,
+                          onSaved: (v) => _primerApellido = v!,
+                          validator: (v) {
+                            if (v == null || v.trim().isEmpty) {
+                              return 'Los apellidos son requeridos';
+                            }
+                            return null;
+                          },
+                        ),
+                        
+                        const SizedBox(height: 16),
+                        
+                        _buildTextField(
+                          label: 'Empresa',
+                          icon: Icons.business,
+                          onSaved: (v) => _segundoApellido = v ?? '',
+                        ),
+                        
+                        const SizedBox(height: 24),
+                        
+                        const Text(
+                          'Información de Contacto',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF1E88E5),
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        
+                        _buildTextField(
+                          label: 'Correo Electrónico',
+                          icon: Icons.email,
+                          isRequired: true,
+                          keyboardType: TextInputType.emailAddress,
+                          onSaved: (v) => _correo = v!,
+                          validator: (v) {
+                            if (v == null || v.trim().isEmpty) {
+                              return 'El correo es requerido';
+                            }
+                            if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(v)) {
+                              return 'Ingresa un correo válido';
+                            }
+                            return null;
+                          },
+                        ),
+                        
+                        const SizedBox(height: 16),
+                        
+                        _buildTextField(
+                          label: 'Celular',
+                          icon: Icons.phone,
+                          keyboardType: TextInputType.phone,
+                          onSaved: (v) => _celular = v ?? '',
+                          validator: (v) {
+                            if (v != null && v.isNotEmpty && v.length < 10) {
+                              return 'Ingresa un número válido';
+                            }
+                            return null;
+                          },
+                        ),
+                        
+                        const SizedBox(height: 24),
+                        
+                        const Text(
+                          'Seguridad',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF1E88E5),
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        
+                        _buildTextField(
+                          label: 'Contraseña',
+                          icon: Icons.lock,
+                          isRequired: true,
+                          controller: _passwordController,
+                          obscureText: _obscurePassword,
+                          suffixIcon: IconButton(
+                            icon: Icon(_obscurePassword ? Icons.visibility : Icons.visibility_off),
+                            onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                          ),
+                          onSaved: (v) => _contrasena = v!,
+                          validator: (v) {
+                            if (v == null || v.isEmpty) {
+                              return 'La contraseña es requerida';
+                            }
+                            if (v.length < 8) {
+                              return 'Mínimo 8 caracteres';
+                            }
+                            return null;
+                          },
+                        ),
+                        
+                        const SizedBox(height: 16),
+                        
+                        _buildTextField(
+                          label: 'Confirmar Contraseña',
+                          icon: Icons.lock_outline,
+                          isRequired: true,
+                          controller: _confirmPasswordController,
+                          obscureText: _obscureConfirmPassword,
+                          suffixIcon: IconButton(
+                            icon: Icon(_obscureConfirmPassword ? Icons.visibility : Icons.visibility_off),
+                            onPressed: () => setState(() => _obscureConfirmPassword = !_obscureConfirmPassword),
+                          ),
+                          validator: (v) {
+                            if (v == null || v.isEmpty) {
+                              return 'Confirma tu contraseña';
+                            }
+                            if (v != _passwordController.text) {
+                              return 'Las contraseñas no coinciden';
+                            }
+                            return null;
+                          },
+                        ),
+                        
+                        const SizedBox(height: 24),
+                        
+                        const Text(
+                          'Tipo de Usuario',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF1E88E5),
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        
+                        _buildDropdown(),
+                        
+                        const SizedBox(height: 32),
+                        
+                        // Botón de registro
+                        SizedBox(
+                          width: double.infinity,
+                          height: 56,
+                          child: ElevatedButton(
+                            onPressed: _isLoading ? null : _submit,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF1E88E5),
+                              foregroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              elevation: 2,
+                            ),
+                            child: _isLoading
+                                ? const Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      SizedBox(
+                                        width: 20,
+                                        height: 20,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                                        ),
+                                      ),
+                                      SizedBox(width: 12),
+                                      Text('Registrando...', style: TextStyle(fontSize: 16)),
+                                    ],
+                                  )
+                                : const Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(Icons.person_add, size: 20),
+                                      SizedBox(width: 8),
+                                      Text('CREAR CUENTA', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                                    ],
+                                  ),
+                          ),
+                        ),
+                        
+                        const SizedBox(height: 16),
+                        
+                        // Texto informativo
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: Colors.blue.shade50,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: Colors.blue.shade200),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(Icons.info_outline, color: Colors.blue.shade600, size: 20),
+                              const SizedBox(width: 12),
+                              const Expanded(
+                                child: Text(
+                                  'Al registrarte, podrás acceder al sistema de gestión de préstamos.',
+                                  style: TextStyle(fontSize: 14),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-            ],
+                  ),
+                ),
+                
+                const SizedBox(height: 20),
+              ],
+            ),
           ),
-        ),
+          
+          // Overlay de carga
+          if (_isLoading)
+            Container(
+              color: Colors.black26,
+              child: const Center(
+                child: Card(
+                  child: Padding(
+                    padding: EdgeInsets.all(20),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CircularProgressIndicator(),
+                        SizedBox(height: 16),
+                        Text('Creando cuenta...'),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
 
+  /* ---------- Widgets auxiliares ---------- */
   Widget _buildTextField({
     required String label,
+    required IconData icon,
+    bool isRequired = false,
     bool obscureText = false,
     TextInputType? keyboardType,
     String? Function(String?)? validator,
     void Function(String?)? onSaved,
     TextEditingController? controller,
+    Widget? suffixIcon,
   }) {
-    return TextFormField(
-      decoration: InputDecoration(
-        labelText: label,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        RichText(
+          text: TextSpan(
+            text: label,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w500,
+              color: Colors.black87,
+            ),
+            children: [
+              if (isRequired)
+                const TextSpan(
+                  text: ' *',
+                  style: TextStyle(color: Colors.red),
+                ),
+            ],
+          ),
         ),
-        contentPadding: EdgeInsets.symmetric(horizontal: 15, vertical: 15),
-        filled: true,
-        fillColor: Colors.grey[50],
-      ),
-      obscureText: obscureText,
-      keyboardType: keyboardType,
-      validator: validator,
-      onSaved: onSaved,
-      controller: controller,
-    );
-  }
-
-  Widget _buildTipoUsuarioDropdown() {
-    return DropdownButtonFormField<String>(
-      value: _tipoUsuario,
-      decoration: InputDecoration(
-        labelText: 'Tipo de Usuario*',
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-        ),
-        contentPadding: EdgeInsets.symmetric(horizontal: 15, vertical: 15),
-        filled: true,
-        fillColor: Colors.grey[50],
-      ),
-      items: [
-        DropdownMenuItem(
-          value: '1',
-          child: Text('Empleado'),
-        ),
-        DropdownMenuItem(
-          value: '0',
-          child: Text('Administrador'),
+        const SizedBox(height: 8),
+        TextFormField(
+          controller: controller,
+          decoration: InputDecoration(
+            hintText: 'Ingresa tu $label',
+            prefixIcon: Icon(icon, color: const Color(0xFF1E88E5)),
+            suffixIcon: suffixIcon,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: Colors.grey.shade300),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: Color(0xFF1E88E5), width: 2),
+            ),
+            errorBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: Colors.red, width: 1),
+            ),
+            focusedErrorBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: Colors.red, width: 2),
+            ),
+            filled: true,
+            fillColor: Colors.grey.shade50,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          ),
+          obscureText: obscureText,
+          keyboardType: keyboardType,
+          validator: validator,
+          onSaved: onSaved,
+          enabled: !_isLoading,
         ),
       ],
-      validator: (value) => value == null ? 'Seleccione un tipo de usuario' : null,
-      onChanged: (value) {
-        setState(() {
-          _tipoUsuario = value!;
-          if (_tipoUsuario != '0') {
-            _selectedAlmacenId = null;
-          }
-        });
-      },
     );
   }
 
-  Widget _buildAlmacenDropdown() {
-    if (_isLoadingAlmacenes) {
-      return Container(
-        padding: EdgeInsets.symmetric(horizontal: 15, vertical: 15),
-        decoration: BoxDecoration(
-          color: Colors.grey[50],
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: Colors.grey),
-        ),
-        child: Row(
-          children: [
-            CircularProgressIndicator(strokeWidth: 2),
-            SizedBox(width: 15),
-            Text('Cargando almacenes...'),
-          ],
-        ),
-      );
-    }
-
-    if (_almacenes.isEmpty) {
-      return Container(
-        padding: EdgeInsets.symmetric(horizontal: 15, vertical: 15),
-        decoration: BoxDecoration(
-          color: Colors.grey[50],
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: Colors.grey),
-        ),
-        child: Column(
-          children: [
-            Text(
-              'No hay almacenes disponibles',
-              style: TextStyle(color: Colors.red),
+  Widget _buildDropdown() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        RichText(
+          text: TextSpan(
+            text: 'Tipo de Usuario',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w500,
+              color: Colors.black87,
             ),
-            TextButton(
-              onPressed: _loadAlmacenes,
-              child: Text('Reintentar'),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return DropdownButtonFormField<int>(
-      value: _selectedAlmacenId,
-      decoration: InputDecoration(
-        labelText: 'Almacén*',
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-        ),
-        contentPadding: EdgeInsets.symmetric(horizontal: 15),
-        filled: true,
-        fillColor: Colors.grey[50],
-      ),
-      items: _almacenes.map((almacen) {
-        return DropdownMenuItem<int>(
-          value: almacen.idAlmacen,
-          child: Text(
-            almacen.nombreAlmacen,
-            overflow: TextOverflow.ellipsis,
+            children: [
+              TextSpan(
+                text: ' *',
+                style: TextStyle(color: Colors.red),
+              ),
+            ],
           ),
-        );
-      }).toList(),
-      validator: _tipoUsuario == '0' 
-          ? (value) => value == null ? 'Seleccione un almacén' : null
-          : null,
-      onChanged: (value) {
-        setState(() {
-          _selectedAlmacenId = value;
-          _selectedAlmacenName = _almacenes
-              .firstWhere((a) => a.idAlmacen == value)
-              .nombreAlmacen;
-        });
-      },
-      isExpanded: true,
+        ),
+        const SizedBox(height: 8),
+        DropdownButtonFormField<String>(
+          value: _tipoUsuario,
+          decoration: InputDecoration(
+            hintText: 'Selecciona el tipo de usuario',
+            prefixIcon: Icon(
+              _tipoUsuario == '2' ? Icons.admin_panel_settings : Icons.person,
+              color: const Color(0xFF1E88E5),
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: Colors.grey.shade300),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: Color(0xFF1E88E5), width: 2),
+            ),
+            filled: true,
+            fillColor: Colors.grey.shade50,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          ),
+          items: const [
+            DropdownMenuItem(
+              value: '1',
+              child: Row(
+                children: [
+                  Icon(Icons.person, size: 20, color: Colors.grey),
+                  SizedBox(width: 12),
+                  Text('Empleado'),
+                ],
+              ),
+            ),
+            DropdownMenuItem(
+              value: '2',
+              child: Row(
+                children: [
+                  Icon(Icons.admin_panel_settings, size: 20, color: Colors.grey),
+                  SizedBox(width: 12),
+                  Text('Administrador'),
+                ],
+              ),
+            ),
+          ],
+          validator: (v) => v == null ? 'Selecciona un tipo de usuario' : null,
+          onChanged: _isLoading ? null : (v) => setState(() => _tipoUsuario = v!),
+        ),
+      ],
     );
   }
 }

@@ -3,7 +3,7 @@ import 'package:http/http.dart' as http;
 import '../models/material_modelo.dart';
 
 class MaterialService {
-  final String baseUrl = 'http://10.0.2.2:8000/api/materiales';
+  final String baseUrl = 'https://gruposat.com.mx/inventarios/api/materiales';
 
   Future<List<MaterialItem>> getMaterialesPorAlmacen(int idAlmacen) async {
     final response = await http.get(Uri.parse('$baseUrl?idAlmacen=$idAlmacen'));

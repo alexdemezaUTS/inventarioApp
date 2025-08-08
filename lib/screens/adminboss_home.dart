@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_application_4/adminboss/prestamos.dart';
 import '../adminboss/register_screen.dart';
 // Asegúrate de que este archivo no exija el parámetro "token"
 
@@ -94,6 +95,19 @@ ListTile(
     );
   },
 ),
+ListTile(
+          leading: Icon(Icons.person_add),
+          title: Text('Prestamos'),
+          onTap: () {
+            Navigator.pop(context); // cerrar drawer
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => GestionPrestamosAlmacenScreen(),
+              ),
+            );
+          },
+        ),
       ],
     ),
   ),

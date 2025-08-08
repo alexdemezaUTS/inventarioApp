@@ -1,50 +1,66 @@
-import 'dart:convert'; 
+import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../models/material_modelo.dart';
 
 class MaterialService {
-  final String baseUrl = 'http://10.0.2.2:8000/api/materiales';
+  // Prefijo base SIN la última parte “/materiales”
+  final String _baseApi = 'https://gruposat.com.mx/inventarios/api';
 
+  // ----------------------------------------------------------------- LISTAR
   Future<List<MaterialItem>> getMateriales() async {
-    final response = await http.get(Uri.parse(baseUrl));
-    if (response.statusCode == 200) {
-      final List lista = json.decode(response.body);
-      return lista.map((e) => MaterialItem.fromJson(e)).toList();
-    } else {
-      throw Exception('Error al cargar materiales');
+    final res = await http.get(Uri.parse('$_baseApi/materiales'));
+    if (res.statusCode == 200) {
+      final List data = jsonDecode(res.body);
+      return data.map((e) => MaterialItem.fromJson(e)).toList();
     }
+    throw Exception('Error al cargar materiales');
   }
 
+  // --------------------------------------------------------------- CREAR
   Future<MaterialItem> createMaterial(MaterialItem item) async {
-    final response = await http.post(
-      Uri.parse(baseUrl),
+    final res = await http.post(
+      Uri.parse('$_baseApi/materiales'),
       headers: {'Content-Type': 'application/json'},
-      body: json.encode(item.toJson()),
+      body: jsonEncode(item.toJson()),
     );
-    if (response.statusCode == 201) {
-      return MaterialItem.fromJson(json.decode(response.body));
-    } else {
-      throw Exception('Error al crear material');
+    if (res.statusCode == 201) {
+      return MaterialItem.fromJson(jsonDecode(res.body));
     }
+    throw Exception('Error al crear material');
   }
 
+  // -------------------------------------------------------------- UPDATE
   Future<MaterialItem> updateMaterial(int id, MaterialItem item) async {
-    final response = await http.put(
-      Uri.parse('$baseUrl/$id'),
+    final res = await http.put(
+      Uri.parse('$_baseApi/materiales/$id'),
       headers: {'Content-Type': 'application/json'},
-      body: json.encode(item.toJson()),
+      body: jsonEncode(item.toJson()),
     );
-    if (response.statusCode == 200) {
-      return MaterialItem.fromJson(json.decode(response.body));
-    } else {
-      throw Exception('Error al actualizar material');
+    if (res.statusCode == 200) {
+      return MaterialItem.fromJson(jsonDecode(res.body));
     }
+    throw Exception('Error al actualizar material');
   }
 
+  // -------------------------------------------------------------- DELETE
   Future<void> deleteMaterial(int id) async {
-    final response = await http.delete(Uri.parse('$baseUrl/$id'));
-    if (response.statusCode != 200) {
+    final res = await http.delete(Uri.parse('$_baseApi/materiales/$id'));
+    if (res.statusCode != 200) {
       throw Exception('Error al eliminar material');
     }
+  }
+
+  // ---------------------------------- LISTAR POR ALMACÉN (corregido)
+  Future<List<MaterialItem>> getMaterialesPorAlmacen(int idAlmacen) async {
+    final res = await http.get(
+      Uri.parse('$_baseApi/materiales/almacen/$idAlmacen'),
+    );
+
+    if (res.statusCode == 200) {
+      final List data = jsonDecode(res.body);
+      return data.map((e) => MaterialItem.fromJson(e)).toList();
+    }
+    throw Exception(
+        'Error al cargar materiales (${res.statusCode}): ${res.body}');
   }
 }

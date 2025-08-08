@@ -4,7 +4,7 @@ import 'package:http/http.dart' as http;
 import '../models/almacen_modelo.dart';
 
 class AlmacenService {
-  final String baseUrl = 'http://10.0.2.2:8000/api/almacenes';
+  final String baseUrl = 'https://gruposat.com.mx/inventarios/api/almacenes';
 
   Future<List<Almacen>> getAlmacenes() async {
     final response = await http.get(Uri.parse(baseUrl));

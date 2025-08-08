@@ -3,7 +3,7 @@ import 'package:http/http.dart' as http;
 import '../models/almacen_modelo.dart';
 
 class ApiService {
-  static const String _baseUrl = 'http://10.0.2.2:8000/api'; // Para emulador Android
+  static const String _baseUrl = 'https://gruposat.com.mx/inventarios/api'; // Para emulador Android
   // static const String _baseUrl = 'http://localhost:8000/api'; // Para iOS
 
   static Future<List<Almacen>> getAlmacenes() async {

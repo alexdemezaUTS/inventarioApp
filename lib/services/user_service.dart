@@ -4,7 +4,7 @@ import 'package:http/http.dart' as http;
 import '../models/user_modelo.dart';
 
 class UserService {
-  final String baseUrl = 'http://10.0.2.2:8000/api/users';
+  final String baseUrl = 'https://gruposat.com.mx/inventarios/api/users';
 
   Future<List<Usuario>> getUsuarios() async {
     final res = await http.get(Uri.parse(baseUrl));
